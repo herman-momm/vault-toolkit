@@ -9,6 +9,12 @@ Ondersteunt dezelfde markdown-subset als md2pdf.py: # t/m ### koppen, alinea's,
 opsommingen (- en 1.), tabellen (GFM), blockquote-callouts, codeblokken,
 horizontale lijnen, inline **vet**/*cursief*/`code`, [[wikilinks]] en inline
 afbeeldingen (![alt](pad)). Huisstijl: accentkleur donkerblauw #1F3864.
+
+Koppen krijgen naast de directe opmaak ook een Word-kopstijl met outline-niveau,
+zodat het navigatiedeelvenster werkt en een automatische inhoudsopgave de koppen
+vindt. De directe opmaak blijft leidend, dus het document ziet er hetzelfde uit
+als voor die toevoeging; een template zonder kopstijlen valt stil terug op alleen
+directe opmaak.
 """
 
 import os
@@ -28,6 +34,14 @@ H3_COLOR = RGBColor(0x2F, 0x4F, 0x7F)
 MUTED = RGBColor(0x5A, 0x5A, 0x5A)
 RULE_HEX = "C7D0DE"
 CODE_BG = "F2F3F5"
+
+BODY_FONT = "Calibri"
+
+# Markdown-kopniveau -> Word-stijl. Het ene '#' van een export is de documenttitel
+# en krijgt daarom Title (zonder outline-niveau, dus niet in de inhoudsopgave);
+# '##' en dieper worden de echte koppen.
+HEADING_STYLES = {1: "Title", 2: "Heading 1", 3: "Heading 2"}
+HEADING_STYLE_DEEP = "Heading 3"
 
 PAGE_W_CM, PAGE_H_CM = 21.0, 29.7  # A4
 MARGIN_CM = 2.0
@@ -228,6 +242,36 @@ def add_code(doc, block_lines):
     pPr.append(shd)
 
 
+def apply_heading_style(doc, paragraph, level):
+    """Geef een kopalinea een Word-kopstijl met outline-niveau.
+
+    De huisstijl komt uit de directe opmaak van de runs (vet, accentkleur,
+    puntgrootte) en die blijft staan, dus deze stijl verandert het uiterlijk niet.
+    Wat hij toevoegt is de structuur: het navigatiedeelvenster van Word, een
+    automatische inhoudsopgave, en kopniveaus bij export naar PDF of HTML.
+
+    Twee bewuste details. De runs krijgen expliciet het tekstfont van de body,
+    omdat de ingebouwde kopstijlen het majeure themafont (Calibri Light) dragen
+    en een run zonder eigen font dat zou overnemen; runs met een eigen font
+    (inline `code`) blijven ongemoeid. En een template zonder kopstijlen levert
+    geen fout op maar de oude situatie: alleen directe opmaak.
+    """
+    name = HEADING_STYLES.get(level, HEADING_STYLE_DEEP)
+    try:
+        paragraph.style = doc.styles[name]
+    except KeyError:
+        sys.stderr.write(f"kopstijl '{name}' ontbreekt in het template; kop blijft ongestijld\n")
+        return
+    if level >= 2:
+        pPr = paragraph._p.get_or_add_pPr()
+        lvl = OxmlElement("w:outlineLvl")
+        lvl.set(qn("w:val"), str(min(level - 2, 8)))
+        pPr.append(lvl)
+    for r in paragraph.runs:
+        if r.font.name is None:
+            r.font.name = BODY_FONT
+
+
 def parse(doc, md: str, base_dir: str):
     lines = md.split("\n")
     i = 0
@@ -299,6 +343,7 @@ def parse(doc, md: str, base_dir: str):
                 add_inline_runs(p, text, base_size=20, color=ACCENT)
                 for r in p.runs:
                     r.bold = True
+                apply_heading_style(doc, p, 1)
                 rule = doc.add_paragraph()
                 set_bottom_border(rule, color="1F3864", sz=18)
             elif level == 2:
@@ -306,12 +351,14 @@ def parse(doc, md: str, base_dir: str):
                 add_inline_runs(p, text, base_size=14, color=ACCENT)
                 for r in p.runs:
                     r.bold = True
+                apply_heading_style(doc, p, 2)
                 p.paragraph_format.space_before = Pt(10)
             else:
                 p = doc.add_paragraph()
                 add_inline_runs(p, text, base_size=11.5, color=H3_COLOR)
                 for r in p.runs:
                     r.bold = True
+                apply_heading_style(doc, p, level)
                 p.paragraph_format.space_before = Pt(8)
             i += 1
             continue
@@ -362,7 +409,7 @@ def build(md_path: str) -> str:
     section.bottom_margin = Cm(MARGIN_CM + 0.2)
 
     normal = doc.styles["Normal"]
-    normal.font.name = "Calibri"
+    normal.font.name = BODY_FONT
     normal.font.size = Pt(9.5)
 
     footer_p = section.footer.paragraphs[0]

@@ -25,6 +25,8 @@ behalve `test_launchd.sh`, dat niets neerzet en alleen de bestanden in
 | `test_launchd.sh` | het schema en de wrappers in `launchd/`, de dekking van `install.sh`, de scriptverwijzingen in de boekketen, en of elke vault een openstaande handoff oppakt | 86 |
 | `test_tls.sh` | dat geen script certificaatcontrole omzeilt, en dat `vaultenv.tls_context()` echt verifieert | 15 |
 | `test_book_enrichment.py` | omslag, tags, Persoon-objecten, boekkenmerken en het handoff-contract tussen deel A en B | 45 |
+| `test_book_wrapper.sh` | de caffeinate-guard, de retry-pauzes en de exitcodes van `daily-book-summary.sh`, en of de drie vaultkopieën gelijk zijn | 55 |
+| `test_md2docx.py` | de kopstijlen en outline-niveaus van `md2docx.py`, en dat de directe opmaak eromheen niet verschuift | 23 |
 
 `fixture_vault.py` is geen suite maar het bouwsteentje eronder: het zet een
 synthetische vault met een handvol bekende pagina's neer.
@@ -79,6 +81,17 @@ een stille fout duur is:
   proces dan niet starten en faalt met `EX_CONFIG 78` — geen regel in het log,
   geen melding. Die ene eigenschap is nu een test, net als de wrappers die naar
   een script in git moeten wijzen in plaats van naar `~/.config`.
+
+**`test_md2docx.py` is de uitzondering op het "zonder toezicht"-criterium.**
+Deze suite bewaakt een script dat met de hand wordt aangeroepen, en toch hoort
+hij hier: een regressie in de opmaak is pas te zien in een document dat al is
+verstuurd. De kopstijlen zijn toegevoegd omdat het navigatiedeelvenster en een
+automatische inhoudsopgave in Word leeg bleven, en de eis bij die wijziging was
+dat het uiterlijk niet verandert. Dat is lastig met het oog te controleren over
+vier notities en tweeëntwintig koppen, dus staat het als test: welke stijl bij
+welk kopniveau hoort, welk outline-niveau erbij komt, dat de titel er juist géén
+krijgt, en dat vet, accentkleur, puntgrootte en het codefont in een kop blijven
+staan. Plus de terugval: een template zonder kopstijlen waarschuwt en bouwt door.
 
 ## Drie keuzes die uitleg verdienen
 

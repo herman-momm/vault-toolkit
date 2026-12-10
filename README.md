@@ -60,7 +60,7 @@ shim werkt ook als je hem van buiten de vault aanroept.
 | `epub-cover.py` | Cover-afbeelding uit een EPUB halen → `exports/covers/` |
 | `book-cover.py` | Omslag voor élk boekformaat: delegeert voor EPUB, rendert pagina 1 voor PDF |
 | `md2pdf.py` | Export-markdown naar huisstijl-PDF (A4, tabellen, callouts, inline afbeeldingen) |
-| `md2docx.py` | Dezelfde markdown-subset naar huisstijl-Word (.docx), accentkleur `#1F3864` |
+| `md2docx.py` | Dezelfde markdown-subset naar huisstijl-Word (.docx), accentkleur `#1F3864`; koppen krijgen Word-kopstijlen met outline-niveau, dus navigatiedeelvenster en automatische inhoudsopgave werken |
 | `daily-book-fallback.py` | Deel A van de dagelijkse boekpijplijn als de Claude CLI aan zijn limiet zit: samenvatting (Gemini), PDF en vault-paginas, daarna een handoff zodat Claude in deel B publiceert |
 | `gemini-fallback.py` | Kale Gemini API-caller voor losse vault-taken |
 | `capacities-push.py` | Capacities API: Boek-objecten, pagina's, daily note |
@@ -97,7 +97,7 @@ in de plists.
 ## Tests
 
 ```bash
-tests/run-tests.sh        # 280 checks over 7 suites
+tests/run-tests.sh        # 358 checks over 9 suites
 tests/run-tests.sh -v     # met alle checks erbij
 ```
 
@@ -105,7 +105,9 @@ Regressietests voor de scripts die ongevraagd en zonder toezicht draaien: de
 link-sanitizer en duplicaatwacht van `daily-book-fallback.py`, de auto-commit en
 secret-rem van `daily-github-sync.sh`, de store-ID-controle van
 `sync-blob-inbox.py`, de verouderingscheck op de geplande taken, het schema en
-de wrappers in `launchd/`, en het verbod op code die certificaatcontrole omzeilt.
+de wrappers in `launchd/`, het verbod op code die certificaatcontrole omzeilt, en
+de kopstijlen van `md2docx.py` (stijl en outline-niveau erbij, directe opmaak
+ongemoeid, zodat het uiterlijk van bestaande exports niet verschuift).
 Op die laatste twee na werkt alles met synthetische fixtures in `/tmp` — geen
 credentials, geen echte vault, en op één onschuldige mislukte API-aanroep na
 geen netwerk. Zie `tests/README.md` voor de details en voor het toevoegen van

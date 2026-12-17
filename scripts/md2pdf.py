@@ -305,6 +305,14 @@ def cover_flowable(cover_path, max_h=95 * mm):
     return img
 
 
+# Documenteigenschappen. Zonder expliciete titel en auteur erft een document de
+# eigenschappen van het sjabloon of van de bibliotheek die het bouwt: de decks
+# droegen daardoor "PO sync" van Chris Bekker en Anita Boer als titel en auteur,
+# en de Word-bestanden "python-docx". Titel = de bestandsnaam zonder extensie,
+# auteur = de vaulteigenaar (te overschrijven met $VAULT_AUTEUR).
+AUTEUR = os.environ.get("VAULT_AUTEUR", "Herman Mommersteeg")
+
+
 def build(md_path: str, cover: str = None) -> str:
     with open(md_path, encoding="utf-8") as f:
         md = f.read()
@@ -313,7 +321,8 @@ def build(md_path: str, cover: str = None) -> str:
     doc = BaseDocTemplate(pdf_path, pagesize=A4,
                           leftMargin=MARGIN, rightMargin=MARGIN,
                           topMargin=MARGIN, bottomMargin=22 * mm,
-                          title=os.path.basename(pdf_path))
+                          title=os.path.splitext(os.path.basename(pdf_path))[0],
+                          author=AUTEUR)
     frame = Frame(MARGIN, 22 * mm, CONTENT_W, PAGE_H - MARGIN - 22 * mm, id="main")
     doc.addPageTemplates([PageTemplate(id="std", frames=[frame], onPage=footer)])
     story = parse(md, base_dir=os.path.dirname(md_path) or ".")

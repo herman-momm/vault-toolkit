@@ -96,6 +96,16 @@ def main():
         check('w:pStyle w:val="ListBullet"' in xml, "opsomming met streepjes houdt zijn stijl")
         check('w:pStyle w:val="ListNumber"' in xml, "genummerde opsomming houdt zijn stijl")
 
+        # --- documenteigenschappen: titel = bestandsnaam, auteur = de vaulteigenaar.
+        # Zonder dit erfde een .docx "python-docx" als auteur en bleef de titel leeg.
+        kern = zipfile.ZipFile(docx_pad).read("docProps/core.xml").decode("utf-8")
+        check("<dc:title>proef</dc:title>" in kern,
+              "de titel is de bestandsnaam zonder extensie")
+        check("<dc:creator>" + mod.AUTEUR + "</dc:creator>" in kern,
+              "de auteur is de vaulteigenaar")
+        check("python-docx" not in kern,
+              "geen spoor van de bibliotheek in de eigenschappen")
+
         # --- kopstijlen en outline-niveaus
         stijlen = re.findall(r'w:pStyle w:val="(Title|Heading\d)"', xml)
         check(stijlen.count("Title") == 1, "de ene '#' wordt Title")

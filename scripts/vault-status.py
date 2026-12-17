@@ -18,11 +18,12 @@ verkeerde werkmap levert geen stille lege scan meer op.
 Scant:
   - paginatellingen per type + drift t.o.v. de index-statistiektabel
   - ingest-achterstand: bestanden in raw/ zonder bronpagina in wiki/sources/
+    (minus wat op de negeerlijst scripts/raw-ignore.txt staat)
   - linkhygiëne: kapotte [[links]] en wees-pagina's
   - kennishiaten: de lijst uit wiki/overview.md
   - kandidaten/openstaande punten: uit de laatste logboekregels
 """
-import re, glob, os, sys, datetime, unicodedata
+import re, glob, os, sys, datetime, fnmatch, unicodedata
 from collections import defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -63,6 +64,7 @@ def vault_root(argv):
 ROOT = vault_root(sys.argv)
 WIKI = os.path.join(ROOT, "wiki")
 RAW = os.path.join(ROOT, "raw")
+RAW_IGNORE = os.path.join(ROOT, "scripts", "raw-ignore.txt")
 
 LINK_RE = re.compile(r'\[\[([^\]|]+?)(?:\\?\|[^\]]*)?\]\]')
 CODE_RE = re.compile(r'`[^`]*`')
@@ -110,18 +112,46 @@ def analyse_links(pages):
     ]
     return sorted(set(broken)), orphans
 
+def raw_ignore_patterns():
+    """Patronen uit scripts/raw-ignore.txt: raw-bestanden zonder bronpagina-plicht.
+
+    Niet alles in raw/ is een kennisbron. Een leeg presentatiesjabloon of een
+    huisstijlbestand hoort nergens samengevat te worden, maar bleef wel eeuwig
+    rood staan als ingest-achterstand — en een dashboard dat altijd rood is,
+    wordt niet meer gelezen. Eén patroon per regel (fnmatch, dus `*.pptx` mag);
+    een regel die met `#` begint is commentaar.
+
+    Bewust géén stilzwijgende uitzondering in de code zelf: wat genegeerd wordt,
+    staat per vault in git en status.md vertelt eronder hoeveel het er zijn.
+    """
+    if not os.path.exists(RAW_IGNORE):
+        return []
+    out = []
+    for ln in open(RAW_IGNORE, encoding="utf-8"):
+        ln = ln.strip()
+        if ln and not ln.startswith("#"):
+            out.append(nfc(ln))
+    return out
+
 def ingest_backlog():
+    """Geef (achterstand, genegeerd): raw-bestanden zonder bronpagina, en wat
+    daarvan via de negeerlijst is overgeslagen."""
     covered = nfc("".join(open(f, encoding="utf-8").read()
                           for f in glob.glob(os.path.join(WIKI, "sources", "*.md"))))
-    out = []
+    patronen = raw_ignore_patterns()
+    out, genegeerd = [], []
     for name in sorted(os.listdir(RAW)):
         if name.startswith(".") or name == "assets":
             continue
         if not os.path.isfile(os.path.join(RAW, name)):
             continue
-        if nfc(name) not in covered:
-            out.append(name)
-    return out
+        if nfc(name) in covered:
+            continue
+        if any(fnmatch.fnmatch(nfc(name), pat) for pat in patronen):
+            genegeerd.append(name)
+            continue
+        out.append(name)
+    return out, genegeerd
 
 def section_lines(path, header):
     """Geef de bullet-regels onder een '## <header>'-kop tot de volgende '## '."""
@@ -433,7 +463,7 @@ def main():
         _, src_drift = count_supporting_sources(pages)
         index_source_drift(pages, fix=True)
     idx_drift = index_source_drift(pages)
-    backlog = ingest_backlog()
+    backlog, genegeerd = ingest_backlog()
     gaps = section_lines(os.path.join(WIKI, "overview.md"), "Kennishiaten")
     candidates = log_candidates()
     stats = index_stats()
@@ -497,7 +527,12 @@ def main():
         for b in backlog:
             L.append(f"- [ ] `{b}`")
     else:
-        L.append("Geen achterstand — elk bestand in `raw/` heeft een bronpagina. ✅")
+        L.append("Geen achterstand — elk bestand in `raw/` heeft een bronpagina"
+                 + (" of staat op de negeerlijst" if genegeerd else "") + ". ✅")
+    if genegeerd:
+        L.append("")
+        L.append(f"Genegeerd via `scripts/raw-ignore.txt` ({len(genegeerd)}): "
+                 + " · ".join(f"`{g}`" for g in genegeerd))
     L.append("")
 
     # --- Linkhygiëne

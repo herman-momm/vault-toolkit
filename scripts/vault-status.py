@@ -597,7 +597,11 @@ def main():
     L.append("")
     if gaps:
         for g in gaps:
-            done = g.strip().startswith("~~") or g.lower().startswith("✓") or "gesloten" in g.lower()
+            # \b rond "gesloten": anders vinkt "uitgesloten", "afgesloten" of
+            # "ingesloten" een hiaat af dat juist nog openstaat.
+            done = (g.strip().startswith("~~")
+                    or g.lower().startswith("✓")
+                    or re.search(r"\bgesloten\b", g.lower()) is not None)
             box = "x" if done else " "
             L.append(f"- [{box}] {g}")
     else:
